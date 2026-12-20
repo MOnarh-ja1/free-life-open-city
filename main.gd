@@ -41,23 +41,8 @@ func _ready():
 	add_child(sun)
 	sun.rotation_degrees = Vector3(-55,-35,0)
 	sun.shadow_enabled = true
-	mesh_box(self,Vector3(0,-0.5,0),Vector3(160,1,160),Color("#343c44"),true)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 1234
-	for x in range(-3,4):
-		for z in range(-3,4):
-			if x == 0 and z == 0:
-				continue
-			var h := rng.randf_range(5,22)
-			var p := Vector3(x*20,0,z*20)
-			mesh_box(self,p+Vector3(0,0.12,0),Vector3(13,0.24,13),Color("#a8a8a0"),true)
-			mesh_box(self,p+Vector3(0,h/2+0.24,0),Vector3(10,h,10),Color.from_hsv(rng.randf(),0.18,0.65),true)
-			for y in range(1,int(h/2)):
-				for w in range(-3,4,3):
-					mesh_box(self,p+Vector3(w,y*2,5.02),Vector3(1.6,0.9,0.08),Color("#334e66"))
-	for i in range(-7,8):
-		mesh_box(self,Vector3(i*10,0.015,10),Vector3(4,0.03,0.14),Color("#e9d69a"))
-		mesh_box(self,Vector3(10,0.015,i*10),Vector3(0.14,0.03,4),Color("#e9d69a"))
+	mesh_box(self,Vector3(0,-0.5,0),Vector3(40,1,40),Color("#343c44"),true)
+	
 	player = CharacterBody3D.new()
 	add_child(player)
 	player.position = Vector3(0,1,0)
@@ -93,9 +78,6 @@ func _ready():
 	camera = Camera3D.new()
 	spring.add_child(camera)
 	camera.current = true
-	for i in range(20):
-		var coin := mesh_box(self,Vector3(10,1,-65+i*6.5),Vector3(0.45,0.45,0.15),Color("#ffd34d"))
-		coins.append(coin)
 	var ui := CanvasLayer.new()
 	add_child(ui)
 	hud = Label.new()
@@ -104,9 +86,7 @@ func _ready():
 	hud.add_theme_font_size_override("font_size",22)
 	update_hud()
 func update_hud():
-	hud.text = "FREE LIFE | Coins %d/20\nWASD move | Shift run | Space jump | Click camera | Esc release" % score
-	if score == 20:
-		hud.text += "\nMISSION COMPLETE!"
+	hud.text = "FREE LIFE | WASD move | Shift run | C crouch | Space jump | Click camera"
 func _unhandled_input(event):
 	if event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -118,12 +98,15 @@ func _unhandled_input(event):
 func _physics_process(delta):
 	var v := Vector2(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)))
 	var dir := Vector3(v.x,0,v.y).rotated(Vector3.UP,pivot.rotation.y).normalized()
-	var speed := 8.0 if Input.is_physical_key_pressed(KEY_SHIFT) else 4.0
+	var crouch := Input.is_physical_key_pressed(KEY_C) or Input.is_physical_key_pressed(KEY_CTRL)
+	var speed := 1.5 if crouch else (5.5 if Input.is_physical_key_pressed(KEY_SHIFT) else 2.5)
+	avatar.scale.y = lerpf(avatar.scale.y, 0.65 if crouch else 1.0, minf(delta*12,1.0))
+	avatar.position.y = -0.3 if crouch else 0.0
 	player.velocity.x = dir.x*speed
 	player.velocity.z = dir.z*speed
 	if not player.is_on_floor():
 		player.velocity.y -= 20.0*delta
-	elif Input.is_physical_key_pressed(KEY_SPACE):
+	elif Input.is_physical_key_pressed(KEY_SPACE) and not crouch:
 		player.velocity.y = 7.0
 	player.move_and_slide()
 	if player.position.y < -10:
@@ -136,11 +119,3 @@ func _physics_process(delta):
 		var swing := sin(phase+i*PI)*0.65 if dir.length()>0.1 else 0.0
 		legs[i].rotation.x = swing
 		arms[i].rotation.x = -swing
-	for i in range(coins.size()-1,-1,-1):
-		var coin := coins[i]
-		coin.rotate_y(delta*2)
-		if coin.position.distance_to(player.position)<1.2:
-			coins.remove_at(i)
-			coin.queue_free()
-			score += 1
-			update_hud()
