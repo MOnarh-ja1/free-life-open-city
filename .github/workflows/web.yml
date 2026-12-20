@@ -16,11 +16,16 @@ jobs:
     container: barichello/godot-ci:4.4.1
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
       - name: Export
         run: |
           mkdir -p build
           godot --headless --editor --import --path .
           godot --headless --path . --export-release Web build/index.html
+          test -s build/index.wasm
+          test -s build/index.pck
           touch build/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
